@@ -673,36 +673,7 @@ def take_screenshot(
     output_dir: Optional[str] = None,
     monitor_index: Optional[int] = None,
 ) -> AnnotatedScreenshot:
-    """
-    Take an annotated screenshot with automatic element detection and downsampling.
-
-    OPTIMIZED FOR LLM COMPUTER USE:
-    - Automatically downsamples to 1280x720 for faster processing
-    - Detects UI elements using accessibility API (AT-SPI)
-    - Overlays numbered markers on each clickable element
-    - Returns element map for direct interaction ("click element #5")
-    
-    This replaces the old multi-tool approach with a single optimized workflow.
-
-    Args:
-        detect_elements: Whether to detect and annotate UI elements (default: True).
-                        If False, returns plain downsampled screenshot.
-        output_dir: Directory for output files. Defaults to a workspace-local 'captures' folder.
-
-    Returns:
-        AnnotatedScreenshot with:
-        - screenshot_path: Annotated image with numbered elements (1280x720)
-        - original_path: Full-resolution original screenshot
-        - elements: List of detected elements with names, roles, and coordinates
-        - element_map: Direct coordinate lookup {element_id: {x, y, width, height}}
-        - scaling_info: How to interpret coordinates
-
-    Usage:
-        result = take_screenshot()
-        # LLM sees numbered elements in image
-        # LLM responds: "Click element #3"
-        click_element(element_id=3)
-    """
+    """Take annotated screenshot (auto-downsampled to 1280x720). Returns numbered elements you can click by element_id. Args: monitor_index (None=all). Use this before any click."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return AnnotatedScreenshot(
@@ -1236,28 +1207,7 @@ def click_screen(
     clicks: int = 1,
     monitor_index: Optional[int] = None,
 ) -> MouseClickResult:
-    """
-    Click at screen location using PERCENTAGE coordinates or element ID.
-
-    Preferred order:
-    1) element_id from take_screenshot (best accuracy)
-    2) x_percent/y_percent (resolution-agnostic fallback)
-
-    Args:
-        x_percent: X coordinate as percentage (0.0 = left edge, 1.0 = right edge)
-        y_percent: Y coordinate as percentage (0.0 = top edge, 1.0 = bottom edge)
-        element_id: ID of element from take_screenshot (overrides x_percent/y_percent)
-        button: Mouse button: "left", "right", or "middle"
-        clicks: Number of clicks (1 for single, 2 for double)
-
-    Returns:
-        MouseClickResult with success status
-
-    Examples:
-        - click_screen(element_id=3) - Click element #3 from screenshot
-        - click_screen(x_percent=0.5, y_percent=0.5) - Click center of screen
-        - click_screen(x_percent=0.02, y_percent=0.3, button="right") - Right click
-    """
+    """Click on screen. Preferred: element_id (from take_screenshot). Alt: x_percent/y_percent (0-100). Args: button="left"/"right"/"middle", clicks=1, monitor_index."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1410,12 +1360,7 @@ def click_first_match(
     name_substring: str,
     role_hint: Optional[str] = None,
 ) -> MouseClickResult:
-    """
-    Find the best-matching cached element by name/role and click it (uses element IDs).
-
-    Intended for quick launches like "Firefox" without manual element_id lookup.
-    If no cache exists, it will call take_screenshot(detect_elements=True) once.
-    """
+    """Click the first cached element matching name or role. Args: query (text to match), role (optional AT-SPI role)."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1515,18 +1460,7 @@ def click_first_match(
 
 @mcp.tool()
 def get_screen_info() -> ScreenInfo:
-    """
-    Get information about the screen/display.
-
-    Returns screen dimensions and display server type. Use this before taking
-    screenshots or clicking to understand the coordinate system.
-
-    Returns:
-        ScreenInfo with width, height, and display server type
-
-    Example:
-        - get_screen_info() - Returns screen dimensions and X11/Wayland info
-    """
+    """Return screen dimensions and display server (X11/Wayland)."""
     global _SCREEN_INFO_CACHE
 
     # Serve cached success for a short window to avoid client polling spam
@@ -1582,24 +1516,7 @@ def move_mouse(
     duration: float = 0.0,
     monitor_index: Optional[int] = None,
 ) -> MouseClickResult:
-    """
-    Move mouse cursor to specified screen coordinates without clicking.
-
-    Supports both percentage coordinates and element IDs (like click_screen).
-
-    Args:
-        x_percent: X coordinate as percentage (0.0 = left edge, 1.0 = right edge)
-        y_percent: Y coordinate as percentage (0.0 = top edge, 1.0 = bottom edge)
-        element_id: Element ID from take_screenshot (overrides percentages)
-        duration: Time in seconds to animate the movement (0 for instant)
-
-    Returns:
-        MouseClickResult with success status (clicks will be 0)
-
-    Examples:
-        - move_mouse(x_percent=0.5, y_percent=0.3) - Move to center-top
-        - move_mouse(element_id=5, duration=0.5) - Smoothly move to element #5
-    """
+    """Move cursor without clicking. Use element_id or x_percent/y_percent (0-100). Args: monitor_index optional."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1718,25 +1635,7 @@ def drag_mouse(
     button: str = "left",
     duration: float = 0.5
 ) -> MouseClickResult:
-    """
-    Drag the mouse cursor to specific coordinates while holding a button.
-
-    This tool performs a "click and drag" operation. It starts from the CURRENT
-    mouse position and drags to the specified (x, y) coordinates.
-    Useful for selecting text, moving windows, or drag-and-drop operations.
-
-    Args:
-        x: Target X coordinate in logical pixels
-        y: Target Y coordinate in logical pixels
-        button: Mouse button to hold down (default "left")
-        duration: Time in seconds to perform the drag (default 0.5)
-
-    Returns:
-        MouseClickResult with success status
-
-    Examples:
-        - drag_mouse(x=500, y=300) - Drag from current pos to (500, 300)
-    """
+    """Drag from current position to target. Args: x_percent, y_percent, button='left', duration=0.5."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1769,23 +1668,7 @@ def drag_mouse(
 
 @mcp.tool()
 def type_text(text: str, interval: float = 0.0) -> MouseClickResult:
-    """
-    Type text using the keyboard.
-
-    This tool types the specified text string. It can be used to enter data into
-    forms, search bars, or terminal windows.
-
-    Args:
-        text: The string of text to type.
-        interval: Seconds to wait between each key press (default 0.0).
-
-    Returns:
-        MouseClickResult with success status (reused model for simplicity)
-
-    Examples:
-        - type_text(text="Hello World") - Types "Hello World" instantly
-        - type_text(text="ls -la", interval=0.1) - Types slowly
-    """
+    """Type text at cursor. Args: text, interval (seconds between keys, default 0)."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1823,23 +1706,7 @@ def type_text(text: str, interval: float = 0.0) -> MouseClickResult:
 
 @mcp.tool()
 def press_key(key: str) -> MouseClickResult:
-    """
-    Press a specific key on the keyboard.
-
-    This tool presses a single key. Useful for navigation (arrows, enter, esc)
-    or shortcuts.
-
-    Args:
-        key: The name of the key to press. Examples: 'enter', 'esc', 'left', 'f1', 'a'.
-             See pyautogui documentation for full list of valid key names.
-
-    Returns:
-        MouseClickResult with success status
-
-    Examples:
-        - press_key(key="enter")
-        - press_key(key="esc")
-    """
+    """Press one key (e.g. 'enter', 'esc', 'tab')."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1877,23 +1744,7 @@ def press_key(key: str) -> MouseClickResult:
 
 @mcp.tool()
 def press_hotkey(keys: List[str]) -> MouseClickResult:
-    """
-    Press a combination of keys simultaneously (e.g., Ctrl+Shift+C).
-
-    This tool performs a hotkey combination. It presses the keys in order,
-    holds them down, then releases them in reverse order.
-
-    Args:
-        keys: List of keys to press. Example: ["ctrl", "shift", "c"] or ["alt", "tab"]
-
-    Returns:
-        MouseClickResult with success status
-
-    Examples:
-        - press_hotkey(keys=["ctrl", "c"]) - Copy
-        - press_hotkey(keys=["ctrl", "shift", "c"]) - Terminal Copy
-        - press_hotkey(keys=["alt", "f4"]) - Close window
-    """
+    """Press key combo simultaneously. Args: keys list (e.g. ['ctrl','shift','t'])."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return MouseClickResult(
@@ -1934,43 +1785,7 @@ def execute_workflow(
     actions: List[Dict],
     take_final_screenshot: bool = True
 ) -> WorkflowResult:
-    """
-    Execute multiple actions in sequence for efficient multi-step workflows.
-
-    OPTIMIZED FOR COMPLEX TASKS:
-    This tool batches multiple actions (screenshot, click, type, wait) into one
-    MCP call, reducing round-trip latency. Use for multi-step workflows like:
-    - Opening an application and clicking through menus
-    - Filling out multi-field forms
-    - Navigating through a series of UI steps
-
-    Args:
-        actions: List of actions to execute. Each action is a dict with:
-            - action: "screenshot" | "click" | "move" | "type" | "wait"
-            - element_id: (optional) Element ID to interact with
-            - x_percent: (optional) X coordinate as percentage
-            - y_percent: (optional) Y coordinate as percentage
-            - text: (optional) Text to type
-            - duration: (optional) Wait duration in seconds
-            - button: (optional) Mouse button ("left", "right", "middle")
-        take_final_screenshot: Whether to take a screenshot after completion (default: True)
-
-    Returns:
-        WorkflowResult with:
-        - success: Whether all actions completed successfully
-        - actions_completed: Number of actions executed
-        - results: List of individual action results
-        - final_screenshot: Path to final screenshot (if enabled)
-
-    Example:
-        execute_workflow(actions=[
-            {"action": "screenshot"},
-            {"action": "click", "element_id": 3},
-            {"action": "wait", "duration": 0.5},
-            {"action": "type", "text": "Hello"},
-            {"action": "click", "x_percent": 0.5, "y_percent": 0.8}
-        ])
-    """
+    """Run multiple actions in sequence. Args: actions list of {"action":"screenshot|click|move|type|key|hotkey|wait", ...params}. Reduces roundtrips."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return WorkflowResult(
@@ -2119,20 +1934,7 @@ def execute_workflow(
 
 @mcp.tool()
 def get_display_diagnostics() -> DiagnosticInfo:
-    """
-    Get detailed diagnostic information about display scaling and coordinate systems.
-
-    This tool helps troubleshoot coordinate mismatch issues by comparing logical
-    screen dimensions (what the OS reports) with actual screenshot dimensions.
-
-    Use this tool when:
-    - Clicks are landing in the wrong position
-    - Screenshot coordinates don't match screen coordinates
-    - You suspect display scaling is causing issues
-
-    Returns:
-        DiagnosticInfo with scaling factor, dimensions, and recommendations
-    """
+    """Diagnose display scaling and coordinate mismatches. Use if clicks miss targets."""
     global _DIAG_CACHE
 
     # Serve cached success briefly to prevent repeated polling from clients
@@ -2220,12 +2022,7 @@ def convert_screenshot_coordinates(
     screenshot_x: int,
     screenshot_y: int,
 ) -> CoordinateConversionResult:
-    """
-    Convert screenshot pixel coordinates to logical coordinates suitable for click_screen().
-
-    Use this when you have coordinates measured on the saved screenshot and want the exact
-    logical coordinates to click (accounting for display scaling).
-    """
+    """Convert screenshot pixels to logical click coords. Args: x, y, screenshot_width, screenshot_height."""
     pyautogui = _get_pyautogui()
     if pyautogui is None:
         return CoordinateConversionResult(
@@ -2292,22 +2089,7 @@ def map_GUI_elements_location(
     max_area: Optional[int] = None,
     debug_output_path: Optional[str] = None
 ) -> GUIElementMapResult:
-    """
-    Analyze a screenshot to detect and map GUI elements (buttons, inputs, etc.) using Computer Vision.
-
-    This tool uses edge detection (Canny) and contour analysis to identify potential UI elements.
-    It returns a list of "hit boxes" (x, y, width, height) and their center coordinates.
-    This is useful for finding clickable elements when you don't know their exact coordinates.
-
-    Args:
-        screenshot_path: Path to an existing screenshot. If None, takes a new screenshot.
-        min_area: Minimum area (width * height) for a contour to be considered a UI element. Default 100.
-        max_area: Optional maximum area to filter out large containers or full screen.
-        debug_output_path: Path to save a debug image with drawn contours.
-
-    Returns:
-        GUIElementMapResult containing the list of detected elements.
-    """
+    """Detect UI element hitboxes via AT-SPI+CV. Returns list with ids, bboxes, labels."""
     pyautogui = _get_pyautogui()
     warnings = _collect_env_warnings()
 
@@ -2492,397 +2274,6 @@ def map_GUI_elements_location(
 
 
 # MCP prompt templates
-
-
-@mcp.prompt(
-    name="baseline_display_check",
-    title="Baseline display and scaling check",
-    description="Collect display server, sizing, and scaling warnings before interacting with the desktop.",
-)
-def prompt_baseline_display_check(task_hint: Optional[str] = None) -> str:
-    """Prompt template guiding baseline diagnostics."""
-    target = task_hint or "the requested task"
-    return _prompt_text(
-        f"""
-        Before working on {target}, call `get_screen_info` and `get_display_diagnostics`.
-        Report display_server, logical size (width/height), scaling_factor, and any warnings.
-        Prefer clicking by element ID from `take_screenshot` or by percentage with `click_screen(x_percent=..., y_percent=...)`.
-        """
-    )
-
-
-@mcp.prompt(
-    name="capture_full_desktop",
-    title="Capture full desktop screenshot",
-    description="Capture a full-screen screenshot and summarize what is visible before acting.",
-)
-def prompt_capture_full_desktop(
-    goal: str,
-    output_path: Optional[str] = None,
-) -> str:
-    """Prompt template for full desktop capture."""
-    path_hint = f"output_dir={output_path}" if output_path else "the default output directory"
-    return _prompt_text(
-        f"""
-        Goal: {goal}. Call `take_screenshot(detect_elements=True)` (use {path_hint}).
-        Return screenshot_path, original_path, display_width/height, actual_width/height, and any warnings.
-        List 2-3 concise observations relevant to the goal and suggest a next step (click by element_id or click by percentage).
-        """
-    )
-
-
-@mcp.prompt(
-    name="capture_region_for_task",
-    title="Capture region screenshot",
-    description="Grab a focused region screenshot to inspect a specific UI area.",
-)
-def prompt_capture_region_for_task(
-    region: str,
-    goal: Optional[str] = None,
-    output_path: Optional[str] = None,
-) -> str:
-    """Prompt template for region capture with validation guidance."""
-    goal_text = goal or "this task"
-    path_hint = f"output_dir={output_path}" if output_path else "the default output directory"
-    return _prompt_text(
-        f"""
-        Goal: {goal_text}. Call `take_screenshot(detect_elements=True)` ({path_hint}).
-        Focus your analysis on region '{region}' (descriptive guidance; `take_screenshot` currently captures the full screen).
-        Return screenshot_path, any warnings, and a short summary of what is visible in that region.
-        """
-    )
-
-
-@mcp.prompt(
-    name="convert_screenshot_coordinates",
-    title="Convert screenshot pixels to logical click coords",
-    description="Turn coordinates measured on a screenshot into logical positions for click_screen.",
-)
-def prompt_convert_screenshot_coordinates(
-    screenshot_x: int,
-    screenshot_y: int,
-    note: Optional[str] = None,
-) -> str:
-    """Prompt template for converting screenshot coordinates."""
-    target_note = note or "the target"
-    return _prompt_text(
-        f"""
-        You measured a screenshot coordinate at ({screenshot_x}, {screenshot_y}) for {target_note}.
-        Call `convert_screenshot_coordinates` and return logical_x/logical_y, scaling_factor, and warnings.
-        Provide the exact `click_screen` call to run next (use x_percent/y_percent derived from logical coords if you want resolution independence).
-        """
-    )
-
-
-@mcp.prompt(
-    name="safe_click",
-    title="Safely perform a click",
-    description="Perform a guarded click with scaling awareness and post-click confirmation guidance.",
-)
-def prompt_safe_click(
-    x: int,
-    y: int,
-    coordinate_source: str,
-    button: str = "left",
-    clicks: int = 1,
-    reason: Optional[str] = None,
-) -> str:
-    """Prompt template for scaling-aware click execution."""
-    rationale = reason or "the requested action"
-    return _prompt_text(
-        f"""
-        Reason: {rationale}. Prepare to click at ({x}, {y}) using button={button} and clicks={clicks}.
-        If coordinate_source is 'screenshot', first convert with `convert_screenshot_coordinates` to get logical_x/logical_y.
-        Call `click_screen` accordingly and return success, applied_scaling, and any warnings.
-        Suggest taking a follow-up screenshot if verification is needed.
-        """
-    )
-
-
-@mcp.prompt(
-    name="hover_and_capture",
-    title="Hover to reveal UI then capture",
-    description="Move the mouse to a target location to reveal hover state, then capture evidence.",
-)
-def prompt_hover_and_capture(
-    x: int,
-    y: int,
-    duration: float = 0.0,
-    goal: Optional[str] = None,
-    output_path: Optional[str] = None,
-) -> str:
-    """Prompt template for hover then capture workflows."""
-    goal_text = goal or "the target UI"
-    path_hint = f"output_dir={output_path}" if output_path else "the default output directory"
-    return _prompt_text(
-        f"""
-        Goal: {goal_text}. Move the cursor with `move_mouse` to ({x}, {y}) using duration={duration}.
-        Avoid clicking. After the hover settles, call `take_screenshot` ({path_hint}) so the hover state is captured.
-        Return the screenshot path, any warnings, and a brief note on whether the target UI reacted.
-        """
-    )
-
-
-@mcp.prompt(
-    name="coordinate_mismatch_recovery",
-    title="Recover from coordinate mismatch",
-    description="Diagnose why a click landed wrong and propose corrected coordinates.",
-)
-def prompt_coordinate_mismatch_recovery(
-    target_description: str,
-    last_click_x: Optional[int] = None,
-    last_click_y: Optional[int] = None,
-    observed_offset: Optional[str] = None,
-) -> str:
-    """Prompt template for troubleshooting misaligned clicks."""
-    click_text = (
-        f"({last_click_x}, {last_click_y})"
-        if last_click_x is not None and last_click_y is not None
-        else "unknown coordinates"
-    )
-    offset_text = observed_offset or "unspecified offset"
-    return _prompt_text(
-        f"""
-        You attempted to click {target_description} at {click_text} and it missed (offset: {offset_text}).
-        Run `get_display_diagnostics` to confirm scaling, then call `take_screenshot(detect_elements=True)` and work with element IDs or x_percent/y_percent.
-        If the intended spot is visible, propose corrected percentage coords and the exact `click_screen` call.
-        Keep safety first and suggest reconfirming with a quick screenshot after the next attempt.
-        """
-    )
-
-
-@mcp.prompt(
-    name="end_to_end_capture_and_act",
-    title="End-to-end capture and action",
-    description="Plan a safe workflow: inspect, pick coordinates, click, and verify the result.",
-)
-def prompt_end_to_end_capture_and_act(
-    goal: str,
-    target_hint: Optional[str] = None,
-    output_dir: Optional[str] = None,
-) -> str:
-    """Prompt template for full capture-plan-act-verify loops."""
-    hint_text = target_hint or "the target control"
-    dir_hint = f"output_dir={output_dir}" if output_dir else "the default directory"
-    return _prompt_text(
-        f"""
-        Goal: {goal}. 1) Capture context with `take_screenshot(detect_elements=True)` ({dir_hint}).
-        2) Identify the control described by {hint_text}, selecting precise percentage coordinates (use `convert_screenshot_coordinates` if starting from screenshot pixels).
-        3) Provide the exact `click_screen` call (prefer element_id or percentage coordinates) and flag any risks.
-        4) Recommend a quick verification capture after the action.
-        """
-    )
-
-
-_PROMPT_TEMPLATE_META: Dict[str, Dict[str, str]] = {
-    "baseline_display_check": {
-        "title": "Baseline display and scaling check",
-        "description": "Collect display server, sizing, and scaling warnings before interacting with the desktop.",
-    },
-    "capture_full_desktop": {
-        "title": "Capture full desktop screenshot",
-        "description": "Capture a full-screen screenshot and summarize what is visible before acting.",
-    },
-    "capture_region_for_task": {
-        "title": "Capture region screenshot",
-        "description": "Grab a focused region screenshot to inspect a specific UI area.",
-    },
-    "convert_screenshot_coordinates": {
-        "title": "Convert screenshot pixels to logical click coords",
-        "description": "Turn coordinates measured on a screenshot into logical positions for click_screen.",
-    },
-    "safe_click": {
-        "title": "Safely perform a click",
-        "description": "Perform a guarded click with scaling awareness and post-click confirmation guidance.",
-    },
-    "hover_and_capture": {
-        "title": "Hover to reveal UI then capture",
-        "description": "Move the mouse to a target location to reveal hover state, then capture evidence.",
-    },
-    "coordinate_mismatch_recovery": {
-        "title": "Recover from coordinate mismatch",
-        "description": "Diagnose why a click landed wrong and propose corrected coordinates.",
-    },
-    "end_to_end_capture_and_act": {
-        "title": "End-to-end capture and action",
-        "description": "Plan a safe workflow: inspect, pick coordinates, click, and verify the result.",
-    },
-}
-
-
-@mcp.tool()
-def list_prompt_templates() -> PromptTemplatesResult:
-    """List available prompt templates for clients without prompt support."""
-    templates = [
-        PromptTemplateSummary(
-            name=name,
-            title=meta["title"],
-            description=meta["description"],
-        )
-        for name, meta in _PROMPT_TEMPLATE_META.items()
-    ]
-    return PromptTemplatesResult(templates=templates)
-
-
-@mcp.tool()
-def render_prompt_baseline_display_check(
-    task_hint: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose baseline display check prompt for Codex CLI as a tool."""
-    meta = _PROMPT_TEMPLATE_META["baseline_display_check"]
-    return PromptTemplateResult(
-        name="baseline_display_check",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_baseline_display_check(task_hint),
-    )
-
-
-@mcp.tool()
-def render_prompt_capture_full_desktop(
-    goal: str,
-    output_path: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose full desktop capture prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["capture_full_desktop"]
-    return PromptTemplateResult(
-        name="capture_full_desktop",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_capture_full_desktop(goal=goal, output_path=output_path),
-    )
-
-
-@mcp.tool()
-def render_prompt_capture_region_for_task(
-    region: str,
-    goal: Optional[str] = None,
-    output_path: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose region capture prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["capture_region_for_task"]
-    return PromptTemplateResult(
-        name="capture_region_for_task",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_capture_region_for_task(
-            region=region,
-            goal=goal,
-            output_path=output_path,
-        ),
-    )
-
-
-@mcp.tool()
-def render_prompt_convert_screenshot_coordinates(
-    screenshot_x: int,
-    screenshot_y: int,
-    note: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose coordinate conversion prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["convert_screenshot_coordinates"]
-    return PromptTemplateResult(
-        name="convert_screenshot_coordinates",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_convert_screenshot_coordinates(
-            screenshot_x=screenshot_x,
-            screenshot_y=screenshot_y,
-            note=note,
-        ),
-    )
-
-
-@mcp.tool()
-def render_prompt_safe_click(
-    x: int,
-    y: int,
-    coordinate_source: str,
-    button: str = "left",
-    clicks: int = 1,
-    reason: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose safe click prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["safe_click"]
-    return PromptTemplateResult(
-        name="safe_click",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_safe_click(
-            x=x,
-            y=y,
-            coordinate_source=coordinate_source,
-            button=button,
-            clicks=clicks,
-            reason=reason,
-        ),
-    )
-
-
-@mcp.tool()
-def render_prompt_hover_and_capture(
-    x: int,
-    y: int,
-    duration: float = 0.0,
-    goal: Optional[str] = None,
-    output_path: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose hover and capture prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["hover_and_capture"]
-    return PromptTemplateResult(
-        name="hover_and_capture",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_hover_and_capture(
-            x=x,
-            y=y,
-            duration=duration,
-            goal=goal,
-            output_path=output_path,
-        ),
-    )
-
-
-@mcp.tool()
-def render_prompt_coordinate_mismatch_recovery(
-    target_description: str,
-    last_click_x: Optional[int] = None,
-    last_click_y: Optional[int] = None,
-    observed_offset: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose coordinate mismatch recovery prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["coordinate_mismatch_recovery"]
-    return PromptTemplateResult(
-        name="coordinate_mismatch_recovery",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_coordinate_mismatch_recovery(
-            target_description=target_description,
-            last_click_x=last_click_x,
-            last_click_y=last_click_y,
-            observed_offset=observed_offset,
-        ),
-    )
-
-
-@mcp.tool()
-def render_prompt_end_to_end_capture_and_act(
-    goal: str,
-    target_hint: Optional[str] = None,
-    output_dir: Optional[str] = None,
-) -> PromptTemplateResult:
-    """Expose end-to-end capture and action prompt as a tool."""
-    meta = _PROMPT_TEMPLATE_META["end_to_end_capture_and_act"]
-    return PromptTemplateResult(
-        name="end_to_end_capture_and_act",
-        title=meta["title"],
-        description=meta["description"],
-        prompt=prompt_end_to_end_capture_and_act(
-            goal=goal,
-            target_hint=target_hint,
-            output_dir=output_dir,
-        ),
-    )
 
 
 def main():
